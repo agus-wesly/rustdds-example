@@ -1,0 +1,1 @@
+include!(concat!("models", "/idl/TacticalFigureData.rs"));include!(concat!("models", "/idl/TrackJoinData.rs"));

@@ -1,0 +1,3 @@
+- We can create configuration file that list all topics with its QoS
+- And based on that config, create all the topic 
+- Don't need to do metaprogramming, because we can query a topic at runtime

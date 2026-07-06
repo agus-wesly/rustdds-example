@@ -1,0 +1,24 @@
+/*
+ *
+ * Distributed under the OpenDDS License.
+ * See: http://www.opendds.org/license.html
+ */
+
+module TrackJoinData {
+    struct TrackData{
+      unsigned short primitiveTrackId;
+      boolean isMotherTrack;
+    };
+
+    @topic
+    struct Message {
+        @key unsigned short trackNumber;
+        sequence<TrackData> trackList;
+        @optional unsigned short identity;
+        unsigned short identityTwo;
+        @optional unsigned short generalType;
+        @optional unsigned short category;
+        @optional unsigned short activity;
+        @optional string privateCode;
+    };
+};

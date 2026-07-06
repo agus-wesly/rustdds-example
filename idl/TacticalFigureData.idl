@@ -1,0 +1,51 @@
+/*
+ *
+ * Distributed under the OpenDDS License.
+ * See: http://www.opendds.org/license.html
+ */
+
+module TacticalFigureData {
+    struct FigurePoint {
+        unsigned short pointId;
+        @optional string pointName;
+        double latitude;
+        double longitude;
+        double altitudeLower;
+        double altitudeUpper;
+    };
+
+    struct MasterTrackData {
+        unsigned long tacticalTrackNumber;
+        unsigned long latitude;
+        unsigned long longitude;
+        unsigned long altitudeDepth;
+        unsigned short speed;
+        unsigned short courseOverGround;
+        unsigned short offBearing;
+        unsigned short offRange;
+        boolean isTrueNorth;
+    };
+        
+    @topic
+    struct Message {
+        @key unsigned long tacticalTrackNumber;
+        @key unsigned long primitiveFigureNumber;
+        @key unsigned long linkTrackNumber;
+        unsigned long originatorLinkTrackNumber;
+        string figureName;
+        string privateCode;
+        boolean isSlaved;
+        @optional MasterTrackData masterTrackNumber;
+        unsigned short figureColor;
+        unsigned short shapeType;
+        unsigned short pointType;
+        unsigned short pointAmplificationType;
+        unsigned short environment;
+        unsigned short linkStatus;
+        unsigned short mocId;
+        unsigned long long lastUpdateTime; 
+        boolean deleteIndicator;
+        sequence<FigurePoint> pointDataList;
+        @optional double radius;
+    };
+};

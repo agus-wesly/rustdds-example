@@ -1,0 +1,22 @@
+[package]
+name = "rust-macros"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+dust_dds = "0.15.0"
+hello_macro = "0.1.0"
+serde = {version = "1.0.228", features = ["derive"] }
+serde_derive = "1.0.228"
+serde_json = "1.0.150"
+
+[build-dependencies]
+dust_dds_gen = "0.15.0"
+
+[[bin]]
+name = "publisher"
+path = "src/publisher.rs"
+
+[[bin]]
+name = "subscriber"
+path = "src/subscriber.rs"

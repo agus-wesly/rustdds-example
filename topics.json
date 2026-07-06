@@ -1,0 +1,12 @@
+[
+    {
+        "name": "Topic A",
+        "idlPath": "./TopicA.idl",
+        "qos": {}
+    },
+    {
+        "name": "Topic B",
+        "idlPath": "./TopicB.idl",
+        "qos": {}
+    }
+]
