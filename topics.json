@@ -1,12 +1,12 @@
 [
     {
-        "name": "Topic A",
-        "idlPath": "./TopicA.idl",
+        "name": "TrackJoin_Message",
+        "idlFileName": "TrackJoinData.idl",
         "qos": {}
     },
     {
-        "name": "Topic B",
-        "idlPath": "./TopicB.idl",
+        "name": "TacticalFigure_Message",
+        "idlFileName": "TacticalFigureData.idl",
         "qos": {}
     }
 ]

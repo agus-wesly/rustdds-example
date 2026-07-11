@@ -15,7 +15,6 @@ module TrackJoinData {
         @key unsigned short trackNumber;
         sequence<TrackData> trackList;
         @optional unsigned short identity;
-        unsigned short identityTwo;
         @optional unsigned short generalType;
         @optional unsigned short category;
         @optional unsigned short activity;

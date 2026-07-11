@@ -1,116 +1,72 @@
 mod generated;
 
-use serde_json;
-use serde::{Deserialize, Serialize};
+use serde_json::{self, Value};
 use std::{thread, time};
+use std::fs::{self};
 
 use dust_dds::{
     domain::domain_participant_factory::DomainParticipantFactory,
+    domain::domain_participant::{DomainParticipant},
     listener::NO_LISTENER,
-    infrastructure::{qos::QosKind, status::NO_STATUS, type_support::DdsType},
+    infrastructure::{qos::QosKind, status::NO_STATUS},
 };
 
-macro_rules! _create_topic {
-    ($topic_name: expr, $idl_name: expr, $qos: expr) => {
-        {
-            println!(r#"
-            let qos = QosPolicyBuilder::new()
-                .reliability(Reliability::Reliable {{
-                    max_blocking_time: rustdds::Duration::from_secs(1),
-                }})
-            .build();"#);
+fn init_opendds_topics(participant: &DomainParticipant) {
+    let buf_s = fs::read_to_string("topics.json").expect("Configuration file not found");
+    let topics: Value = serde_json::from_str(&buf_s).expect("Invalid json");
 
-            println!(r#"
-            let topic = domain_participant
-                .create_topic(
-                    "{name}Data_Msg".to_string(),  // topic name
-                    "{name}Data::Msg".to_string(), // type name
-                    &qos,
-                    TopicKind::WithKey,
-                )
-                .unwrap_or_else(|e| panic!("create_topic failed: {{e:?}}"));
+    let Value::Array(topics) = topics else {
+        panic!("Expected topics.json to contain a top-level array");
+    };
 
-            let publisher = domain_participant.create_publisher(&qos).unwrap();
-            let writer = publisher
-                .create_datawriter_cdr::<{name}Data>(&topic, None) // None = get qos policy from publisher
-                .unwrap();"#, name = $idl_name)
-        }
+    for topic in topics {
+        let topic_name = topic["name"].as_str().expect("Expected string field: name");
+        let idl_filename = topic["idlFileName"].as_str().expect("Expected string field: idlFileName");
+        let _qos = topic.get("qos").filter(|q| q.is_object()).expect("Expected object field: qos");
+
+        // TODO(wesly): map QoS.
+
+        generated::topic_registry::create_topic_by_idl(participant, idl_filename, topic_name)
+            .unwrap_or_else(|e| panic!("{e}"));
     }
-}
-
-macro_rules! _init_opendds {
-    () => {
-        let mut f = File::open("topics.json").expect("Configuration file not found");
-        let mut buf_s: String = Default::default();
-        let n = f.read_to_string(&mut buf_s).expect("Cannot read the file");
-        if (n <= 0) {
-            panic!("Cannot read the file");
-        }
-
-        let topics: Value = serde_json::from_str(&mut buf_s).expect("Invalid json");
-        if let Value::Array(topics) = topics {
-            for topic in topics {
-                let topic_name = &topic["name"];
-                if !matches!(topic_name, Value::String(_)) {
-                    panic!("Expected field : name");
-                } 
-
-                let idl_path = &topic["idlPath"];
-                if !matches!(idl_path, Value::String(_)) {
-                    panic!("Expected field : idlPath");
-                } 
-
-                let qos = &topic["qos"];
-                if !matches!(qos, Value::Object(_)) {
-                    panic!("Expected field : qos");
-                } 
-
-                create_topic!(topic_name, idl_path, qos);
-            }
-        } else {
-            panic!("Unexpected not array");
-        }
-    }
-}
-
-#[derive(DdsType, Debug, Serialize, Deserialize, Clone)]
-struct HelloWorldType {
-    #[dust_dds(key)]
-    id: u8,
-    msg: String,
 }
 
 fn main() {
-    let _ = generated::TrackJoinData::Message{
-        identity: 0,
-        identityTwo: 0,
-        generalType: 0,
-        category: 0,
-        activity: 0,
-        trackNumber: 0,
-        privateCode: String::new(),
-        trackList: Vec::new()
-    };
-
     let domain_id = 0;
     let participant_factory = DomainParticipantFactory::get_instance();
-
     let participant = participant_factory.create_participant(domain_id, QosKind::Default, NO_LISTENER, NO_STATUS).unwrap();
-    let _ = participant.create_topic::<HelloWorldType>("HelloWorld", "HelloWorldType", QosKind::Default, NO_LISTENER, NO_STATUS).unwrap();
-    let publisher = participant.create_publisher(QosKind::Default, NO_LISTENER, NO_STATUS).unwrap();
 
-    let topic1 = participant.lookup_topicdescription("HelloWorld").expect("Unexpected not found").expect("Unexpected not found");
-    let writer1 = publisher.create_datawriter::<HelloWorldType>(&topic1, QosKind::Default, NO_LISTENER, NO_STATUS).unwrap();
-    let writer2 = publisher.create_datawriter::<HelloWorldType>(&topic1, QosKind::Default, NO_LISTENER, NO_STATUS).unwrap();
+    init_opendds_topics(&participant);
+
+    let publisher = participant.create_publisher(QosKind::Default, NO_LISTENER, NO_STATUS).unwrap();
+    let topic1 = participant.lookup_topicdescription("TrackJoin_Message").expect("Unexpected not found").expect("Unexpected not found");
+    let writer1 = publisher.create_datawriter::<generated::TrackJoinData::Message>(&topic1, QosKind::Default, NO_LISTENER, NO_STATUS).unwrap();
+    let writer2 = publisher.create_datawriter::<generated::TrackJoinData::Message>(&topic1, QosKind::Default, NO_LISTENER, NO_STATUS).unwrap();
 
     let pubs = thread::spawn(move || {
         loop {
             let data = r#"
-            {
-                "id": 69,
-                "msg": "Hellow, Sailor !"
-            }"#;
-            let hello_world: HelloWorldType = serde_json::from_str(data).expect("Failed to parse json file");
+                {
+                  "trackNumber": 1,
+                  "trackList": [
+                    {
+                      "primitiveTrackId": 100,
+                      "isMotherTrack": true
+                    },
+                    {
+                      "primitiveTrackId": 101,
+                      "isMotherTrack": false
+                    }
+                  ],
+                  "identity": 0,
+                  "identityTwo": 20,
+                  "generalType": 30,
+                  "category": 40,
+                  "activity": 50,
+                  "privateCode": "ABC123"
+                }
+            "#;
+            let hello_world: generated::TrackJoinData::Message = serde_json::from_str(data).expect("Failed to parse json file");
             writer1.write(hello_world.clone(), None).unwrap();
             writer2.write(hello_world.clone(), None).unwrap();
             println!("Writed");

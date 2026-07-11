@@ -12,6 +12,7 @@ serde_json = "1.0.150"
 
 [build-dependencies]
 dust_dds_gen = "0.15.0"
+regex = "1.13.0"
 
 [[bin]]
 name = "publisher"
