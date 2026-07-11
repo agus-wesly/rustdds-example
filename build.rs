@@ -46,18 +46,19 @@ fn main() {
     let mut file = File::create("src/generated.rs").unwrap();
     includes.push_str("\npub mod topic_registry {\n");
     includes.push_str("    use dust_dds::domain::domain_participant::DomainParticipant;\n");
-    includes.push_str("    use dust_dds::infrastructure::qos::QosKind;\n");
+    includes.push_str("    use dust_dds::infrastructure::qos::{QosKind, TopicQos};\n");
     includes.push_str("    use dust_dds::listener::NO_LISTENER;\n");
     includes.push_str("    use dust_dds::infrastructure::status::NO_STATUS;\n\n");
     includes.push_str("    pub fn create_topic_by_idl(\n");
     includes.push_str("        participant: &DomainParticipant,\n");
     includes.push_str("        idl_filename: &str,\n");
     includes.push_str("        topic_name: &str,\n");
+    includes.push_str("        topic_qos: TopicQos,\n");
     includes.push_str("    ) -> Result<(), String> {\n");
     includes.push_str("        match idl_filename {\n");
     for name in &idl_names {
         includes.push_str(&format!(
-            "            \"{name}.idl\" => participant\n                .create_topic::<super::{name}::Message>(topic_name, \"{name}Type\", QosKind::Default, NO_LISTENER, NO_STATUS)\n                .map(|_| ())\n                .map_err(|e| format!(\"create_topic failed for '{{topic_name}}': {{:?}}\", e)),\n",
+            "            \"{name}.idl\" => participant\n                .create_topic::<super::{name}::Message>(topic_name, \"{name}Type\", QosKind::Specific(topic_qos), NO_LISTENER, NO_STATUS)\n                .map(|_| ())\n                .map_err(|e| format!(\"create_topic failed for '{{topic_name}}': {{:?}}\", e)),\n",
             name = name
         ));
     }
