@@ -35,7 +35,7 @@ static DURABILITY_QOS: LazyLock<HashMap<&'static str, qos_policy::DurabilityQosP
     });
 
 fn init_opendds_topics(participant: &DomainParticipant) {
-    let topic_config_filename = "topics.json";
+    let topic_config_filename = "config/topics.json";
     let buf_str = fs::read_to_string(topic_config_filename).expect("Configuration file not found");
     let topics: Value = serde_json::from_str(&buf_str).expect(&format!("Invalid {topic_config_filename} content"));
 
