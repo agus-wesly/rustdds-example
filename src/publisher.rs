@@ -1,10 +1,20 @@
 mod generated;
+mod support;
 
 use serde_json::{self, Value};
 use std::{thread, time};
 use std::fs::{self};
 use std::collections::HashMap;
 use std::sync::LazyLock;
+
+use dust_dds::{
+    domain::domain_participant_factory::DomainParticipantFactory,
+    domain::domain_participant::{DomainParticipant},
+    listener::NO_LISTENER,
+    infrastructure::{qos::QosKind, qos::DataWriterQos, status::NO_STATUS, qos_policy},
+    topic_definition::topic_description::TopicDescription,
+    publication::publisher::Publisher
+};
 
 static RELIABILITY_QOS: LazyLock<HashMap<&'static str, qos_policy::ReliabilityQosPolicyKind>> =
     LazyLock::new(|| {
@@ -23,14 +33,6 @@ static DURABILITY_QOS: LazyLock<HashMap<&'static str, qos_policy::DurabilityQosP
         map.insert("persistent", qos_policy::DurabilityQosPolicyKind::Persistent);
         map
     });
-
-use dust_dds::{
-    domain::domain_participant_factory::DomainParticipantFactory,
-    domain::domain_participant::{DomainParticipant},
-    listener::NO_LISTENER,
-    infrastructure::{qos::QosKind, status::NO_STATUS, qos_policy},
-    topic_definition::topic_description::TopicDescription
-};
 
 fn init_opendds_topics(participant: &DomainParticipant) {
     let topic_config_filename = "topics.json";
@@ -66,6 +68,40 @@ fn init_opendds_topics(participant: &DomainParticipant) {
     }
 }
 
+fn publish(publisher: &Publisher, topic_desc: &TopicDescription, writer_qos: &DataWriterQos) {
+    let writer1 = publisher.create_datawriter::<generated::TrackJoinData::Message>(topic_desc, QosKind::Specific(writer_qos.clone()), NO_LISTENER, NO_STATUS).unwrap();
+    let writer2 = publisher.create_datawriter::<generated::TrackJoinData::Message>(topic_desc, QosKind::Specific(writer_qos.clone()), NO_LISTENER, NO_STATUS).unwrap();
+
+    loop {
+        let raw_str_data = r#"
+        {
+            "trackNumber": 1,
+            "trackList": [
+            {
+                "primitiveTrackId": 100,
+                "isMotherTrack": true
+            },
+            {
+                "primitiveTrackId": 101,
+                "isMotherTrack": false
+            }
+            ],
+            "identity": 0,
+            "identityTwo": 20,
+            "generalType": 30,
+            "category": 40,
+            "activity": 50,
+            "privateCode": "ABC123"
+        }
+        "#;
+        let hello_world: generated::TrackJoinData::Message = serde_json::from_str(raw_str_data).expect("Failed to parse json file");
+        writer1.write(hello_world.clone(), None).unwrap();
+        writer2.write(hello_world.clone(), None).unwrap();
+        println!("Writed !");
+        thread::sleep(time::Duration::from_secs(1));
+    }
+}
+
 fn main() {
     let domain_id = 0;
     let participant_factory = DomainParticipantFactory::get_instance();
@@ -94,38 +130,26 @@ fn main() {
     writer_qos.lifespan = topic_qos.lifespan;
     writer_qos.ownership = topic_qos.ownership;
 
-    let writer1 = publisher.create_datawriter::<generated::TrackJoinData::Message>(&topic_desc, QosKind::Specific(writer_qos.clone()), NO_LISTENER, NO_STATUS).unwrap();
-    let writer2 = publisher.create_datawriter::<generated::TrackJoinData::Message>(&topic_desc, QosKind::Specific(writer_qos.clone()), NO_LISTENER, NO_STATUS).unwrap();
-
     let pubs = thread::spawn(move || {
-        loop {
-            let data = r#"
-                {
-                  "trackNumber": 1,
-                  "trackList": [
-                    {
-                      "primitiveTrackId": 100,
-                      "isMotherTrack": true
-                    },
-                    {
-                      "primitiveTrackId": 101,
-                      "isMotherTrack": false
-                    }
-                  ],
-                  "identity": 0,
-                  "identityTwo": 20,
-                  "generalType": 30,
-                  "category": 40,
-                  "activity": 50,
-                  "privateCode": "ABC123"
-                }
-            "#;
-            let hello_world: generated::TrackJoinData::Message = serde_json::from_str(data).expect("Failed to parse json file");
-            writer1.write(hello_world.clone(), None).unwrap();
-            writer2.write(hello_world.clone(), None).unwrap();
-            println!("Writed");
-            thread::sleep(time::Duration::from_secs(1));
-        }
+        publish(&publisher, &topic_desc, &writer_qos);
+    });
+
+    // UI Code
+    // --------------------------------------------------------------------------
+    support::simple_init(file!(), move |_, ui| {
+        ui.window("Hello world")
+            .size([300.0, 100.0], imgui::Condition::FirstUseEver)
+            .build(|| {
+                ui.text("Hello world!");
+                ui.text("こんにちは世界！");
+                ui.text("This...is...imgui-rs!");
+                ui.separator();
+                let mouse_pos = ui.io().mouse_pos;
+                ui.text(format!(
+                    "Mouse Position: ({:.1},{:.1})",
+                    mouse_pos[0], mouse_pos[1]
+                ));
+            });
     });
 
     let _ = pubs.join();
